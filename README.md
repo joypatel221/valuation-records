@@ -1,4 +1,7 @@
-<p align="center"><img src="app/static/logo-black.png" width="96" alt=""></p>
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="app/static/logo-white.png">
+  <img src="app/static/logo-black.png" width="96" alt="">
+</picture></p>
 <h1 align="center">Valuation Records</h1>
 <p align="center">A Windows desktop program that takes a property valuation from the bank's allotment letter<br>
 to the final signed report. Offline, encrypted, and built for one valuer's own laptop.</p>

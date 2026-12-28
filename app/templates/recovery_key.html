@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Write down your recovery key</h1>
+<section class="panel stack">
+  <p>If you ever forget your password, this key is the <b>only</b> way to open your records and backups. Without both, nobody can recover them, not even the person who built this app.</p>
+  <div class="recovery">{{ recovery }}</div>
+  <ul>
+    <li>Write it on paper and keep it somewhere safe, away from the laptop.</li>
+    <li>Don't keep it in a file on this laptop.</li>
+  </ul>
+  <p>It won't be shown again.</p>
+  <p><a href="/">I've written it down: open the app →</a></p>
+</section>
+{% endblock %}

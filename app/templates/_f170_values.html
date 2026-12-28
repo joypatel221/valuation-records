@@ -1,0 +1,18 @@
+<section class="panel" id="f170-values">
+  <h2>Form 170 <span class="sub">{{ result.f170_schedules|join(' · ') or 'no schedule chosen' }}</span></h2>
+  <table class="ledger">
+    <tr><th>Assessee</th><td>{{ result.assessee_name or '—' }}</td></tr>
+    {% if result.co_owner_share_total is not none %}<tr><th>Co-owners' shares</th><td>{{ result.co_owner_share_total|num }}%</td></tr>{% endif %}
+    {% if 'IP' in result.f170_schedules %}
+    <tr><th>IP · type, area, class</th><td>{{ result.ip_asset_type or '—' }}, {{ result.ip_area_kind or '—' }}, {{ result.ip_locality_class or '—' }}</td></tr>
+    {% if result.ip_land_area_sqm %}<tr><th>IP · land area</th><td>{{ '%.2f'|format(result.ip_land_area_sqm) }} sq. m.</td></tr>{% endif %}
+    <tr><th>IP · rate adopted</th><td>{{ result.ip_land_rate|inr }}{% if result.ip_land_rate %} / {{ result.unit }}{% endif %}</td></tr>
+    <tr><th>IP · market value</th><td>{{ result.market_value|inr }}</td></tr>
+    {% endif %}
+    {% if 'AL' in result.f170_schedules %}
+    <tr><th>AL · area</th><td>{% if result.al_area_acre %}{{ result.al_area_acre|num }} acres{% else %}—{% endif %}</td></tr>
+    <tr><th>AL · value</th><td>{{ result.al_value|inr }}</td></tr>
+    {% endif %}
+    {% if 'MP' in result.f170_schedules %}<tr><th>MP · value</th><td>{{ result.mp_value|inr }}</td></tr>{% endif %}
+  </table>
+</section>

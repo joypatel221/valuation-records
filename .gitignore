@@ -1,0 +1,42 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+# Real records, keys and backups never leave the laptop
+instance/
+# The practice's own logo, and tests holding figures from real cases
+brand/
+tests/private/
+demo-data/
+*.db
+*.key
+vault.json
+samples/
+*.csv
+*.xlsx
+*.xlsm
+*.pdf
+*.zip
+*.bas
+*.txt
+!requirements*.txt
+*.docx
+*.doc
+*.dotx
+*.dotm
+*.png
+*.jpg
+*.jpeg
+*.emf
+!app/static/**
+# Pictures for the README: the demo's invented cases only
+!docs/screenshots/*.png
+dist/
+build/
+!packaging/whats-new.txt
+# Signing keys, update files, logs and this computer's own settings
+*.pem
+*.vrupdate
+*.log
+.claude/

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Recover · Valuation records{% endblock %}
+{% block content %}
+<h1>Use your recovery key</h1>
+<p class="sub">Enter the key you wrote down at setup, and choose a new password.</p>
+<form method="post" action="/recover" class="panel stack">{{ csrf_input(request) }}
+  <label>Recovery key <input name="recovery_key" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" required autofocus></label>
+  <label>New password (10+ characters) <input type="password" name="new_password" minlength="10" autocomplete="new-password" required></label>
+  <button>Set new password</button>
+</form>
+<p><a href="/login">Back</a></p>
+{% endblock %}

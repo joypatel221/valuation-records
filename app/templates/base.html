@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Valuation records{% endblock %}</title>
+  <meta name="color-scheme" content="light dark">
+  <script src="{{ url_for('static', path='theme.js') }}?v={{ asset_version }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}?v={{ asset_version }}">
+  <script src="{{ url_for('static', path='app.js') }}?v={{ asset_version }}" defer></script>
+</head>
+<body>
+{% if unlocked %}
+<header class="topbar">
+  <a class="brand" href="/"><img class="logo-on-light" src="{{ url_for('static', path='logo-black.png') }}" alt=""><img class="logo-on-dark" src="{{ url_for('static', path='logo-white.png') }}" alt=""><span>{{ practice_name or "Valuation records" }}</span></a>
+  {% set here = request.url.path %}
+  <nav>
+    {% for href, label in [("/", "Dashboard"), ("/cases", "Cases"), ("/cases/new", "New case"), ("/banks", "Banks"), ("/activity", "Activity"), ("/settings", "Settings")] %}
+    {% set active = here == href or (href == "/cases" and here.startswith("/cases/") and here != "/cases/new") or (href not in ("/", "/cases") and here.startswith(href)) %}
+    <a class="navbtn{% if active %} active{% endif %}" href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <form method="get" action="/cases" class="topsearch"><input name="q" type="search" placeholder="Search cases" aria-label="Search by ref no, client, building, TP or FP"></form>
+  <div class="tools">
+    <button type="button" id="theme-toggle" class="navbtn quiet">Auto</button>
+    <form method="post" action="/logout">{{ csrf_input(request) }}<button class="navbtn quiet" title="Lock the app">Lock</button></form>
+  </div>
+</header>
+{% else %}
+<div class="theme-corner"><button type="button" id="theme-toggle" class="text-button">Auto</button></div>
+{% endif %}
+<main class="{% block main_class %}{% if not unlocked %}narrow{% endif %}{% endblock %}">
+  {% for kind, message in flashes %}<div class="flash {{ kind }}" role="status">{{ message }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

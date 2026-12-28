@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><h1>Settings</h1></div>
+<div class="grid2">
+  <form method="post" action="/settings" class="panel stack">{{ csrf_input(request) }}
+    <h2>Practice</h2>
+    <label>Practice name <input name="practice_name" value="{{ settings.practice_name }}"></label>
+    <label>Valuer's name <input name="valuer_name" value="{{ settings.valuer_name }}"></label>
+    <label>Registration no. <input name="registration_no" value="{{ settings.registration_no }}">
+      <span class="hint">Form 170 asks for the registration no. under section 514.</span></label>
+    <label>Valuer's PAN <input name="valuer_pan" value="{{ settings.valuer_pan }}"></label>
+    <label>Address <textarea name="practice_address" rows="2">{{ settings.practice_address }}</textarea></label>
+    <div class="row"><label>Phone (with STD code) <input name="phone" value="{{ settings.phone }}"></label><label>Mobile <input name="valuer_mobile" value="{{ settings.valuer_mobile }}"></label></div>
+    <label>Email <input name="email" value="{{ settings.email }}"></label>
+    <div class="row">
+      <label>Signs Form 170 as <input name="valuer_capacity" value="{{ settings.valuer_capacity }}"></label>
+      <label>Place <input name="valuer_place" value="{{ settings.valuer_place }}"></label>
+    </div>
+    <h2>Defaults</h2>
+    <div class="row">
+      <label>Realisable % <input name="realisable_pct" value="{{ settings.realisable_pct }}"></label>
+      <label>Distress % <input name="distress_pct" value="{{ settings.distress_pct }}"></label>
+    </div>
+    <div class="row">
+      <label>Total life (years) <input name="total_life_years" value="{{ settings.total_life_years }}"></label>
+      <label>Jantri depreciation (% per year) <input name="jantri_dep_rate" value="{{ settings.jantri_dep_rate }}"></label>
+    </div>
+    <label>Valuation firm codes <input name="firm_codes" value="{{ settings.firm_codes }}">
+      <span class="hint">Separated by commas, e.g. N, BA, B, A. Each one picks a letterhead.</span></label>
+    <label>First reference number <input name="first_ref_no" value="{{ settings.first_ref_no }}"></label>
+    <button>Save settings</button>
+  </form>
+
+  <div class="stack">
+    <section class="panel stack" id="backups">
+      <h2>Backups</h2>
+      <p class="sub">A backup runs automatically once a day while the app is open, to every folder below that's connected. Backups are encrypted: they open only with your password or recovery key.</p>
+      <table class="list">
+        {% for path, connected, latest in destinations %}
+        <tr><td><code>{{ path }}</code></td>
+          <td>{% if not connected %}<span class="status cancelled">not connected</span>{% elif latest %}<span class="status paid">last {{ latest[0].name[7:15] }}</span>{% else %}<span class="status allotted">none yet</span>{% endif %}</td></tr>
+        {% endfor %}
+      </table>
+      {% if backup_status.last_results %}<details><summary>Last run</summary><ul>{% for d, r in backup_status.last_results %}<li>{{ d }}: {{ r }}</li>{% endfor %}</ul></details>{% endif %}
+      <form method="post" action="/backup-now">{{ csrf_input(request) }}<button class="secondary">Back up now</button></form>
+      <form method="post" action="/settings" class="stack">{{ csrf_input(request) }}
+        <label>Extra backup folders, one per line (pen drive, external disk, Google Drive or OneDrive folder)
+          <textarea name="extra_backup_dirs" rows="3" placeholder="E:\ValuationBackups">{{ settings.extra_backup_dirs }}</textarea></label>
+        <button class="secondary">Save backup folders</button>
+      </form>
+    </section>
+
+    <form method="post" action="/settings/password" class="panel stack">{{ csrf_input(request) }}
+      <h2>Change password</h2>
+      <label>Current password <input type="password" name="current_password" autocomplete="current-password" required></label>
+      <label>New password (10+ characters) <input type="password" name="new_password" minlength="10" autocomplete="new-password" required></label>
+      <button>Change password</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

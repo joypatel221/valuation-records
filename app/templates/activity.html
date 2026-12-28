@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><h1>Activity</h1><p class="sub">Everything done in the app, newest first.</p></div>
+<table class="register">
+  <thead><tr><th>When</th><th>What</th><th>Case</th><th>Details</th></tr></thead>
+  {% for r in rows %}
+  <tr><td class="date">{{ r.at.strftime('%d-%m-%Y %H:%M') }}</td><td>{{ r.action.replace('_', ' ') }}</td>
+    <td>{% if r.case_id and refs.get(r.case_id) %}<a href="/cases/{{ r.case_id }}">#{{ refs[r.case_id] }}</a>{% elif r.case_id %}<span class="sub">deleted</span>{% endif %}</td>
+    <td class="sub">{{ r.detail[:160] }}</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

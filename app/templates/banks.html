@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><h1>Banks and branches</h1></div>
+<div class="grid2">
+  <div class="stack">
+  {% for b in banks %}
+    <section class="panel">
+      <h2>{{ b.name }} {% if b.short %}<span class="sub">{{ b.short }}</span>{% endif %}</h2>
+      <p class="branches">{% for br in b.branches %}{{ br.name }}{% if not loop.last %} · {% endif %}{% else %}<span class="sub">No branches yet.</span>{% endfor %}</p>
+      <form method="post" action="/banks/{{ b.id }}/branches" class="row">{{ csrf_input(request) }}
+        <input name="name" placeholder="Branch name" aria-label="Branch name" required><input name="city" placeholder="City" aria-label="City"><button class="secondary">Add branch</button>
+      </form>
+    </section>
+  {% else %}<p class="sub">No banks yet.</p>{% endfor %}
+  </div>
+  <form method="post" action="/banks" class="panel stack">{{ csrf_input(request) }}
+    <h2>Add a bank</h2>
+    <label>Full name <input name="name" placeholder="State Bank of India" required></label>
+    <label>Short name <input name="short" placeholder="SBI"></label>
+    <button>Add bank</button>
+  </form>
+</div>
+{% endblock %}

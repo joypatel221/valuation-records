@@ -1,0 +1,8 @@
+<section class="panel checks">
+  <h2>Checks before sending{% if checks %} <span class="sub">{{ checks|selectattr(0, 'equalto', 'error')|list|length }} to fix · {{ checks|selectattr(0, 'equalto', 'warn')|list|length }} to look at</span>{% endif %}</h2>
+  {% if checks %}<ul class="check-list">
+  {% for level, msg in checks %}<li class="check {{ level }}"><span class="mark" aria-label="{{ 'Must fix' if level == 'error' else 'Look at' }}">{{ '✕' if level == 'error' else '!' }}</span>{{ msg }}</li>{% endfor %}
+  </ul>
+  {% else %}<p class="check okay"><span class="mark">✓</span>No problems found.</p>{% endif %}
+  {% if result.notes %}<details><summary>Filled in for you</summary><ul class="notes">{% for n in result.notes %}<li>{{ n }}</li>{% endfor %}</ul></details>{% endif %}
+</section>

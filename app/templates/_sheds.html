@@ -1,0 +1,46 @@
+{# The workbook's "Ind. Bulds Value" sheet: one row per building or item #}
+<p class="sub">Rates are depreciated replacement rates per {{ result.unit }}. Use a lump sum for items without an area (flooring, compound wall, tanks).</p>
+<div class="table-scroll">
+<table class="sheds" id="shed-table">
+  <thead><tr><th>#</th><th>Description and specifications{% if data.get('shed_built') %} · constructed in {{ data.shed_built }}{% endif %}</th>
+    <th>Area</th><th>Rate ₹</th><th>Lump sum ₹</th><th>Cost ₹</th></tr></thead>
+  <tbody>
+  {% set rows = result.shed_items or [] %}
+  {% for it in rows + [{}, {}, {}] %}
+    <tr class="shed-row">
+      <td class="sr">{{ loop.index }}</td>
+      <td><textarea name="shed_desc" rows="2" aria-label="Description">{{ it.desc }}</textarea></td>
+      <td><input name="shed_area" class="num" inputmode="decimal" aria-label="Area" value="{{ it.area|num if it.area else '' }}"></td>
+      <td><input name="shed_rate" class="num" inputmode="decimal" aria-label="Rate" value="{{ it.rate|num if it.rate else '' }}"></td>
+      <td><input name="shed_lump" class="num" inputmode="decimal" aria-label="Lump sum" value="{{ it.lump|num if it.lump else '' }}"></td>
+      <td class="amount">{{ it.amount|inr(false) if it.amount else '' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr><th></th><th>Total built-up area / depreciated replacement cost</th><th id="shed-area-total">{{ result.shed_area|num if result.shed_area else '' }}</th><th></th><th></th><th id="shed-cost-total">{{ result.shed_cost|inr(false) if result.shed_cost else '' }}</th></tr>
+    {% if result.shed_building_value is defined %}<tr><th></th><th>Market value of buildings after {{ result.shed_discount_pct|num }}% discounting factor</th><th></th><th></th><th></th><th>{{ result.shed_building_value|inr(false) }}</th></tr>
+    {% elif result.shed_items %}<tr><th></th><th>Enter the discounting factor above to get the market value of the buildings</th><th></th><th></th><th></th><th>—</th></tr>{% endif %}
+  </tfoot>
+</table>
+</div>
+<p><button type="button" class="text-button" data-add-row="shed-table">+ Add row</button></p>
+{% if result.shed_dep_text %}<p class="sub">{{ result.shed_dep_text }}</p>{% endif %}
+
+<h3 class="subhead">Buildings listed but not valued</h3>
+<p class="sub">Shown in the report with their area, but not counted in the value, the built-up area or the Jantri. The reason above is printed with them.</p>
+<div class="table-scroll">
+<table class="sheds" id="shedx-table">
+  <thead><tr><th>#</th><th>Description and specifications</th><th>Area</th></tr></thead>
+  <tbody>
+  {% for it in (result.shed_excluded or []) + [{}, {}] %}
+    <tr class="shed-row">
+      <td class="sr">{{ loop.index }}</td>
+      <td><textarea name="shedx_desc" rows="2" aria-label="Description">{{ it.desc }}</textarea></td>
+      <td><input name="shedx_area" class="num" inputmode="decimal" aria-label="Area" value="{{ it.area|num if it.area else '' }}"></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p><button type="button" class="text-button" data-add-row="shedx-table">+ Add row</button></p>

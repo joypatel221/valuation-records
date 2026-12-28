@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head row-between">
+  <h1>Dashboard</h1>
+  <a class="button" href="/cases/new">New case</a>
+</div>
+{% if not last_backup %}
+<div class="flash error">No backup yet. One starts automatically; check <a href="/settings#backups">Settings, Backups</a>.</div>
+{% endif %}
+<div class="counts">
+  {% for key, label in statuses if key != 'cancelled' %}
+  <a class="count" href="/cases?status={{ key }}"><span class="count-num">{{ counts.get(key, 0) }}</span><span class="status {{ key }}">{{ label }}</span></a>
+  {% endfor %}
+</div>
+<div class="grid2">
+  <section class="panel">
+    <h2>In progress</h2>
+    <table class="list">
+    {% for c in open_cases %}
+    <tr><td class="ref"><a href="/cases/{{ c.id }}">{{ c.ref_no }}</a></td><td>{{ c.client_names }}<div class="sub">{{ c.branch.label if c.branch else '' }}</div></td>
+      <td class="date">{{ c.allotment_date|ddmmyyyy }}</td><td><span class="status {{ c.status }}">{{ c.status_label }}</span></td></tr>
+    {% else %}<tr><td class="sub">Nothing in progress.</td></tr>{% endfor %}
+    </table>
+  </section>
+  <section class="panel">
+    <h2>Awaiting payment <span class="sub">{{ unpaid_total|inr }}</span></h2>
+    <table class="list">
+    {% for c in unpaid %}
+    <tr><td class="ref"><a href="/cases/{{ c.id }}">{{ c.ref_no }}</a></td><td>{{ c.branch.label if c.branch else c.client_names }}<div class="sub">sent {{ c.report_date|ddmmyyyy }}</div></td>
+      <td class="amount">{{ c.fee|inr }}</td></tr>
+    {% else %}<tr><td class="sub">All paid.</td></tr>{% endfor %}
+    </table>
+  </section>
+</div>
+<p class="footnote">Last backup {{ last_backup.replace('T', ' ') if last_backup else 'never' }}{% if backup_status.running %} · backing up now…{% endif %}</p>
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}#{{ case.ref_no }} · Valuation records{% endblock %}
+{% block content %}
+<div class="page-head row-between">
+  <div><p class="crumb"><a href="/cases">Cases</a> · <span class="status {{ case.status }}">{{ case.status_label }}</span></p>
+  <h1><span class="ref-no">{{ case.ref_no }}</span> {{ case.client_names }}</h1></div>
+  <a class="button" href="/cases/{{ case.id }}/property">Property details</a>
+</div>
+
+<div class="grid2">
+  <form method="post" action="/cases/{{ case.id }}" class="panel stack">{{ csrf_input(request) }}
+    <h2>Case</h2>
+    <div class="row">
+      <label>Status <select name="status">{% for key, label in statuses %}<option value="{{ key }}" {% if key == case.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <label>Bank & branch
+        <select name="branch_id"><option value="">None</option>
+          {% for b in branches %}<option value="{{ b.id }}" {% if b.id == case.branch_id %}selected{% endif %}>{{ b.label }}</option>{% endfor %}
+        </select></label>
+    </div>
+    <div class="row">
+      <label>Purpose <select name="purpose">{% for p in purposes %}<option {% if p == case.purpose %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+      <label>Allotted by <input name="allotted_by" value="{{ case.allotted_by }}"></label>
+    </div>
+    <div class="row">
+      <label>Allotted <input type="date" name="allotment_date" value="{{ case.allotment_date or '' }}"></label>
+      <label>Site visit <input type="date" name="inspection_date" value="{{ case.inspection_date or '' }}"></label>
+      <label>Report date <input type="date" name="report_date" value="{{ case.report_date or '' }}"></label>
+      <label>Fee (₹) <input name="fee" inputmode="decimal" value="{{ '%g'|format(case.fee) if case.fee else '' }}"></label>
+    </div>
+    {% include "_clients.html" %}
+    <label>Notes <textarea name="notes" rows="3">{{ case.notes }}</textarea></label>
+    <button>Save case</button>
+  </form>
+
+  <div class="stack">
+    <section class="panel">
+      <h2>Summary</h2>
+      {% if data %}
+      <p>{{ data.get('property_type', '') }}{% if data.get('unit_no') %} {{ data.unit_no }}{% endif %}{% if result.floor %}, {{ result.floor }}{% endif %}{% if data.get('address1') %}, {{ data.address1 }}{% endif %}</p>
+      <p class="sub">{{ [data.get('address2'), data.get('address3'), data.get('locality'), data.get('city')]|select|join(', ') }}</p>
+      <table class="ledger">
+        <tr><th>Method</th><td>{{ result.method }}</td></tr>
+        <tr><th>Market value</th><td><b>{{ result.market_value|inr }}</b><div class="sub">{{ result.market_value|words }}</div></td></tr>
+        <tr><th>Realisable</th><td>{{ result.realisable_value|inr }}</td></tr>
+        <tr><th>Distress</th><td>{{ result.distress_value|inr }}</td></tr>
+        <tr><th>Jantri value</th><td>{{ result.jantri_value|inr }}</td></tr>
+        <tr><th>Insurance value</th><td>{{ result.insurance_value|inr }}</td></tr>
+      </table>
+      {% if result.file_name %}<p class="filename">{{ result.file_name }}</p>{% endif %}
+      {% else %}<p class="sub">No property details yet.</p>{% endif %}
+    </section>
+    {% include "_checks.html" %}
+  </div>
+</div>
+
+<section class="panel" id="documents">
+  <h2>Documents and photos <span class="sub">stored encrypted on this laptop</span></h2>
+  <table class="list">
+    {% for d in case.documents %}
+    <tr><td>{{ d.kind }}</td><td><a href="/documents/{{ d.id }}" target="_blank" rel="noopener">{{ d.filename }}</a></td>
+      <td class="sub">{{ (d.size / 1024)|round|int }} KB · {{ d.uploaded_at.strftime('%d-%m-%Y') }}</td>
+      <td class="right"><a href="/documents/{{ d.id }}?download=1">Download</a>
+        <form method="post" action="/documents/{{ d.id }}/delete" class="inline">{{ csrf_input(request) }}<button class="text-button danger-text" data-confirm="Remove {{ d.filename }}?">Remove</button></form></td></tr>
+    {% else %}<tr><td class="sub">No documents yet.</td></tr>{% endfor %}
+  </table>
+  <form method="post" action="/cases/{{ case.id }}/documents" enctype="multipart/form-data" class="row upload">{{ csrf_input(request) }}
+    <select name="kind" aria-label="Kind of document">{% for k in kinds %}<option {% if k == doc_kind %}selected{% endif %}>{{ k }}</option>{% endfor %}</select>
+    <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.tif,.tiff,.docx,.xlsx,.doc,.xls" required>
+    <button>Upload</button>
+  </form>
+</section>
+
+<div class="grid2">
+  <section class="panel">
+    <h2>History</h2>
+    <table class="list">{% for h in history %}<tr><td class="date">{{ h.at.strftime('%d-%m-%Y %H:%M') }}</td><td>{{ h.action.replace('_', ' ') }}</td></tr>{% endfor %}</table>
+  </section>
+  <form method="post" action="/cases/{{ case.id }}/delete" class="panel stack danger-zone">{{ csrf_input(request) }}
+    <h2>Delete case</h2>
+    <p class="sub">Removes this case and its documents from the app. Backups made earlier still contain it.</p>
+    <label><span>Type the reference number <b>{{ case.ref_no }}</b> to confirm</span> <input name="confirm" autocomplete="off"></label>
+    <button class="danger">Delete case</button>
+  </form>
+</div>
+{% endblock %}

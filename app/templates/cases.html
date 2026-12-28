@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head row-between"><h1>Cases</h1><a class="button" href="/cases/new">New case</a></div>
+<form method="get" class="filters">
+  <input name="q" type="search" value="{{ q }}" placeholder="Ref no, client, phone, building, locality, TP or FP no." class="grow">
+  <select name="status" data-autosubmit aria-label="Status">
+    <option value="">All statuses</option>
+    {% for key, label in statuses %}<option value="{{ key }}" {% if key == status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <select name="bank_id" data-autosubmit aria-label="Bank">
+    <option value="0">All banks</option>
+    {% for b in banks %}<option value="{{ b.id }}" {% if b.id == bank_id %}selected{% endif %}>{{ b.short or b.name }}</option>{% endfor %}
+  </select>
+  <button class="secondary">Search</button>
+  <span class="sub">{{ cases|length }} found</span>
+</form>
+<table class="register">
+  <thead><tr><th>Ref</th><th>Client</th><th>Property</th><th>Bank</th><th>Allotted</th><th class="right">Value</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for c in cases %}{% set p = c.property %}
+  <tr>
+    <td class="ref"><a href="/cases/{{ c.id }}">{{ c.ref_no }}</a></td>
+    <td>{{ c.client_names }}</td>
+    <td>{% if p %}{{ p.property_type }}{% if p.building %}, {{ p.building }}{% endif %}<div class="sub">{{ p.locality }}{% if p.tp_scheme %} · {{ p.tp_scheme }}{% endif %}{% if p.fp_no %}, {{ p.fp_no }}{% endif %}</div>{% endif %}</td>
+    <td>{{ c.branch.label if c.branch else '' }}</td>
+    <td class="date">{{ c.allotment_date|ddmmyyyy }}</td>
+    <td class="amount">{{ p.market_value|inr if p else '' }}</td>
+    <td><span class="status {{ c.status }}">{{ c.status_label }}</span></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="sub">No cases match.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

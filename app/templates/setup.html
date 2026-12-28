@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Set up · Valuation records{% endblock %}
+{% block content %}
+<h1>Welcome</h1>
+<p class="sub">Everything stays on this laptop. Your password locks the documents and backups, so choose one you won't forget.</p>
+<form method="post" action="/setup" class="panel stack">{{ csrf_input(request) }}
+  <label>Practice name <input name="practice_name" required></label>
+  <label>Valuer's name <input name="valuer_name"></label>
+  <label>First reference number <input type="number" name="first_ref_no" value="1" min="1">
+    <span class="sub">Continue from your record book: if your last report was 903, enter 904.</span></label>
+  <label>Password (10+ characters) <input type="password" name="password" minlength="10" autocomplete="new-password" required></label>
+  <label>Password again <input type="password" name="password2" minlength="10" autocomplete="new-password" required></label>
+  <button>Set up</button>
+</form>
+{% endblock %}

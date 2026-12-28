@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Unlock · Valuation records{% endblock %}
+{% block content %}
+<h1>Valuation records</h1>
+<p class="sub">Locked. Enter your password to open your records.</p>
+<form method="post" action="/login" class="panel stack">{{ csrf_input(request) }}
+  <label>Password <input type="password" name="password" autocomplete="current-password" required autofocus></label>
+  <button>Unlock</button>
+</form>
+<p><a href="/recover">Forgot your password?</a></p>
+{% endblock %}

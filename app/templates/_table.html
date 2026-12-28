@@ -1,0 +1,25 @@
+{# A Form 170 repeating group ("repeat, if required"), one row per entry #}
+<h3 class="subhead">{{ t.title }}</h3>
+{% if t.help %}<p class="sub">{{ t.help }}</p>{% endif %}
+<div class="table-scroll">
+<table class="sheds grid-table" id="{{ tname }}-table">
+  <thead><tr><th>#</th>{% for c in t.cols %}<th>{{ c.label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in (data.get(tname) or []) + [{}] * t.blank %}
+    <tr class="shed-row">
+      <td class="sr">{{ loop.index }}</td>
+      {% for c in t.cols %}{% set v = row.get(c.name) %}{% set n = tname ~ '__' ~ c.name %}
+      <td>{% if c.kind == 'textarea' %}<textarea name="{{ n }}" rows="2" aria-label="{{ c.label }}">{{ v or '' }}</textarea>
+        {% elif c.kind == 'select' %}<select name="{{ n }}" aria-label="{{ c.label }}"><option value="">—</option>{% for o in c.options %}<option {% if o == v %}selected{% endif %}>{{ o }}</option>{% endfor %}</select>
+        {% elif c.kind in ('number', 'money') %}<input name="{{ n }}" class="num" inputmode="decimal" aria-label="{{ c.label }}" value="{{ v|num if v not in (none, '') else '' }}">
+        {% else %}<input name="{{ n }}" class="text" aria-label="{{ c.label }}" value="{{ v or '' }}">{% endif %}</td>
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+  {% if t.total and data.get(tname) %}{% set tot = data.get(tname)|map(attribute=t.total, default=0)|sum %}
+  <tfoot><tr><th></th>{% for c in t.cols %}<th>{% if loop.first %}Total{% elif c.name == t.total %}{{ tot|inr(false) if c.kind == 'money' else tot|num }}{% endif %}</th>{% endfor %}</tr></tfoot>
+  {% endif %}
+</table>
+</div>
+<p><button type="button" class="text-button" data-add-row="{{ tname }}-table">+ Add row</button></p>

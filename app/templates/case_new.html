@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><p class="crumb">Reference no. {{ next_ref }}</p><h1>New case</h1></div>
+<form method="post" action="/cases/new" class="panel stack narrow-form">{{ csrf_input(request) }}
+  <div class="row">
+    <label>Bank & branch
+      <select name="branch_id">
+        <option value="">Choose…</option>
+        {% for b in branches %}<option value="{{ b.id }}">{{ b.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Allotted by (officer) <input name="allotted_by"></label>
+  </div>
+  <details class="quick-add" {% if not branches %}open{% endif %}>
+    <summary>Bank or branch not in the list? Add it here</summary>
+    <div class="row">
+      <label>Bank
+        <input name="new_bank" list="bank-names" placeholder="Short name, e.g. SBI" maxlength="120">
+        <datalist id="bank-names">{% for b in banks %}<option value="{{ b.short or b.name }}">{{ b.name }}</option>{% endfor %}</datalist>
+        <span class="hint">Pick an existing bank, or type a new one's short name.</span></label>
+      <label>Branch <input name="new_branch" placeholder="e.g. Drive in road" maxlength="120"></label>
+    </div>
+    <span class="hint">Filled in, this is used instead of the list above and saved under Banks.</span>
+  </details>
+  <div class="row">
+    <label>Purpose <select name="purpose">{% for p in purposes %}<option>{{ p }}</option>{% endfor %}</select></label>
+    <label>Allotment date <input type="date" name="allotment_date" value="{{ today }}"></label>
+  </div>
+  {% include "_clients.html" %}
+  <button>Create case</button>
+</form>
+{% endblock %}

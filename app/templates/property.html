@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}#{{ case.ref_no }} property · Valuation records{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% macro field(f) %}{% set v = data.get(f.name, f.default) %}{% set c = f.control %}{% set cond = show_if_attr(f.show_if) %}
+{% if c == 'toggle' %}
+<div class="field f-{{ f.size }} f-toggle" id="f-{{ f.name }}" {% if cond %}data-show-if="{{ cond }}"{% endif %}>
+  <label class="switch">
+    <span class="flabel">{{ f.label }}</span>
+    <input type="hidden" name="{{ f.name }}" value="{{ f.options[1] }}">
+    <input type="checkbox" name="{{ f.name }}" value="{{ f.options[0] }}" {% if v == f.options[0] %}checked{% endif %}>
+    <span class="track" aria-hidden="true"></span><span class="state" aria-hidden="true"></span>
+  </label>
+  {% if f.needs_doc %}<p class="needs-doc" data-show-if="{{ f.name }}={{ f.options[0] }}">
+    {% if f.needs_doc in doc_kinds %}✓ {{ f.needs_doc }} attached
+    {% else %}Form 170 asks for this document: <b>{{ f.needs_doc }}</b>. <a href="/cases/{{ case.id }}?doc_kind={{ f.needs_doc|urlencode }}#documents">Upload it</a>{% endif %}</p>{% endif %}
+  {% if f.help %}<span class="hint">{{ f.help }}</span>{% endif %}
+</div>
+{% elif c == 'segmented' %}{% set sug = result.suggested.get(f.name) %}
+<fieldset class="field f-{{ f.size }} f-seg" id="f-{{ f.name }}" {% if cond %}data-show-if="{{ cond }}"{% endif %}>
+  <legend class="flabel">{{ f.label }}</legend>
+  <div class="seg">{% for o in f.options %}<label class="seg-opt{% if o == sug %} suggested{% endif %}"{% if o == sug %} title="Suggested from the case; click to confirm"{% endif %}><input type="radio" name="{{ f.name }}" value="{{ o }}" {% if o == v %}checked{% endif %}><span>{{ o }}</span></label>{% endfor %}</div>
+  {% if f.help %}<span class="hint">{{ f.help }}</span>{% endif %}
+</fieldset>
+{% else %}{% set ph = result.placeholders.get(f.name, '') %}
+<label class="field f-{{ f.size }}" id="f-{{ f.name }}" {% if cond %}data-show-if="{{ cond }}"{% endif %}><span class="flabel">{{ f.label }}</span>
+  {% if f.kind in ('textarea', 'picklist') %}<textarea name="{{ f.name }}" rows="{{ 3 if f.kind == 'textarea' else 2 }}" {% if ph %}placeholder="{{ ph }}"{% endif %}>{{ v }}</textarea>
+  {% elif f.kind == 'select' %}<select name="{{ f.name }}" {% if f.options_by %}data-options-by="{{ {'field': f.options_by[0], 'map': f.options_by[1]}|tojson|forceescape }}"{% endif %}><option value="">—</option>{% for o in f.options %}<option {% if o == v %}selected{% endif %}>{{ o }}</option>{% endfor %}</select>
+  {% elif f.kind == 'date' %}<input type="date" name="{{ f.name }}" value="{{ v }}">
+  {% elif f.kind in ('number', 'money') %}<input name="{{ f.name }}" class="num{% if f.kind == 'money' %} money{% endif %}" inputmode="decimal" value="{{ v|num if v not in (none, '') else '' }}" {% if ph %}placeholder="{{ ph }}"{% endif %}>
+  {% else %}{% set sug = firms if f.suggest_setting else f.suggest %}<input name="{{ f.name }}" value="{{ v }}" {% if ph %}placeholder="{{ ph }}"{% endif %} {% if sug %}list="dl-{{ f.name }}"{% endif %}>{% if sug %}<datalist id="dl-{{ f.name }}">{% for o in sug %}<option value="{{ o }}">{% endfor %}</datalist>{% endif %}
+  {% endif %}
+  {% if f.help %}<span class="hint">{{ f.help }}</span>{% endif %}
+</label>
+{% if f.kind == 'picklist' and f.picks %}<details class="picks f-l" {% if cond %}data-show-if="{{ cond }}"{% endif %}><summary>Choose phrases for {{ f.label|lower }}</summary>
+  <div class="pick-list">{% for o in f.picks %}<button type="button" class="pick" data-pick-for="{{ f.name }}" data-joiner="{{ f.joiner }}">{{ o }}</button>{% endfor %}</div>
+</details>{% endif %}
+{% endif %}{% endmacro %}
+{% block content %}
+<div class="page-head">
+  <p class="crumb"><a href="/cases/{{ case.id }}">Case {{ case.ref_no }}</a> · {{ case.client_names }}</p>
+  <h1>Property details</h1>
+</div>
+<div class="property-layout">
+  <nav class="section-nav" aria-label="Sections">
+    {% for key, title, _ in sections %}<a href="#{{ key }}" {% if key in section_show_if %}data-show-if="{{ show_if_attr(section_show_if[key]) }}"{% endif %}>{{ title }}</a>{% endfor %}
+    <a href="#comparables" class="nav-extra">Past valuations nearby</a>
+  </nav>
+  <form method="post" action="/cases/{{ case.id }}/property" id="property-form" {% if auto_method %}data-auto-method="1"{% endif %}>{{ csrf_input(request) }}
+    <input type="hidden" name="_section" value="">
+    {% for key, title, fs in sections %}
+    <section class="form-section" id="{{ key }}" {% if key in section_show_if %}data-show-if="{{ show_if_attr(section_show_if[key]) }}"{% endif %}>
+      <header class="section-head"><h2>{{ title }}</h2><button class="text-button" name="_section" value="{{ key }}">Save section</button></header>
+      <div class="fieldgrid">{% for f in fs %}{{ field(f) }}{% endfor %}</div>
+      {% if key == 'sheds' %}{% include "_sheds.html" %}{% endif %}
+      {% for tname, t in tables.items() if t.section == key %}{% include "_table.html" %}{% endfor %}
+      {% if key == 'f170_ip' %}{% include "_tech.html" %}{% endif %}
+      {% if key == 'location' %}<p class="links">
+        {% if result.coords %}<a href="https://www.google.com/maps?q={{ result.coords[0] }},{{ result.coords[1] }}" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>{% endif %}
+        <a href="https://garvi.gujarat.gov.in/" target="_blank" rel="noopener noreferrer">GARVI, Jantri rates ↗</a>
+        <a href="https://anyror.gujarat.gov.in/" target="_blank" rel="noopener noreferrer">AnyROR, village forms 7/12 and 8-A ↗</a></p>{% endif %}
+    </section>
+    {% endfor %}
+    <div class="savebar"><span class="unsaved" hidden>Unsaved changes</span><button>Save all</button></div>
+  </form>
+
+  <aside class="side">
+    <section class="panel values">
+      <h2>Values <span class="sub">{{ result.method }}</span></h2>
+      <div class="mv"><span class="mv-label">Market value</span><span class="mv-num">{{ result.market_value|inr or '—' }}</span>
+        {% if result.market_value %}<span class="mv-words">{{ result.market_value|words }}</span>{% endif %}</div>
+      <table class="ledger">
+        {% if result.floor %}<tr><th>Floor</th><td>{{ result.floor }}</td></tr>{% endif %}
+        {% if result.age is defined %}<tr><th>Age / balance life</th><td>{{ result.age }} / {{ result.balance_life }} of {{ result.total_life }} yrs</td></tr>{% endif %}
+        {% if result.area_sqm %}<tr><th>Construction area</th><td>{{ '%.2f'|format(result.area_sqm) }} sq. m.</td></tr>{% endif %}
+        {% if result.method == LB %}
+        <tr><th>A · Land</th><td>{{ result.land_value|inr }}</td></tr>
+        <tr><th>B · Building</th><td>{{ result.building_value|inr }}{% if result.dep_pct is defined %}<div class="sub">{{ result.replacement_cost|inr }} less {{ '%g'|format(result.dep_pct) }}%</div>{% endif %}</td></tr>
+        <tr><th>C · Interiors</th><td>{{ result.part_c|inr }}</td></tr>
+        <tr class="total"><th>Total</th><td>{{ result.total_value|inr }}</td></tr>
+        {% else %}
+        <tr><th>Composite value</th><td>{{ result.composite_value|inr }}</td></tr>
+        {% if result.furniture %}<tr><th>Furniture etc.</th><td>{{ result.furniture|inr }}</td></tr>{% endif %}
+        {% endif %}
+        <tr><th>Realisable{% if result.realisable_pct %} {{ '%g'|format(result.realisable_pct) }}%{% endif %}</th><td>{{ result.realisable_value|inr }}</td></tr>
+        <tr><th>Distress{% if result.distress_pct %} {{ '%g'|format(result.distress_pct) }}%{% endif %}</th><td>{{ result.distress_value|inr }}</td></tr>
+        <tr><th>Insurance</th><td>{{ result.insurance_value|inr }}</td></tr>
+        <tr><th>Jantri</th><td>{{ result.jantri_value|inr }}{% if result.jantri_value %}<div class="sub">{% if result.method == LB %}land {{ result.jantri_land_amt|inr }} + constr. {{ result.jantri_const_amt|inr }}{% else %}{{ result.jantri_flat_amt|inr }}{% endif %}, less {{ '%g'|format(result.jantri_dep_pct) }}%</div>{% endif %}</td></tr>
+        {% if result.rate_from %}<tr><th>Rate range</th><td>{{ result.rate_from|inr }} – {{ result.rate_to|inr }}{% if result.land_rate_from %}<div class="sub">Land {{ result.land_rate_from|inr }} – {{ result.land_rate_to|inr }}</div>{% endif %}</td></tr>{% endif %}
+      </table>
+      {% if result.file_name %}<p class="filename">{{ result.file_name }}</p>{% endif %}
+    </section>
+    {% if result.f170 %}{% include "_f170_values.html" %}{% endif %}
+    {% include "_checks.html" %}
+    <section class="panel" id="comparables">
+      <h2>Past valuations nearby</h2>
+      {% for p, km in comparables %}
+      <div class="comp"><a href="/cases/{{ p.case.id }}">#{{ p.case.ref_no }}</a>
+        <span class="comp-what">{{ p.property_type }}{% if p.building %}, {{ p.building }}{% endif %}{% if p.area_sqm %} · {{ '%.0f'|format(p.area_sqm) }} sq. m.{% endif %}
+          <span class="sub">{{ (p.case.report_date or p.case.allotment_date)|ddmmyyyy }}{% if km is not none and km < 99 %} · {{ '%.1f'|format(km) }} km{% endif %}</span></span>
+        <b class="comp-rate">{{ p.rate_sqm|inr }}/sq. m.{% if p.method == LB %} land{% endif %}</b></div>
+      {% else %}<p class="sub">None yet. Past cases by the same method within 1 km (or in the same area or TP scheme) appear here once they have values.</p>{% endfor %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

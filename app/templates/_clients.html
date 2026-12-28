@@ -1,0 +1,21 @@
+<fieldset class="clients">
+  <legend>Clients</legend>
+  <div class="client-rows">
+  {% set rows = (case.clients if case is defined and case.clients else []) %}
+  {% for cl in rows %}
+  <div class="row client-row">
+    <input name="client_name" value="{{ cl.name }}" placeholder="Full name" aria-label="Client name">
+    <input name="client_phone" value="{{ cl.phone }}" placeholder="Phone">
+    <select name="client_role">{% for r in ['Owner', 'Purchaser', 'Willing purchaser', 'Co-applicant'] %}<option {% if r == cl.role %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+  </div>
+  {% endfor %}
+  {% for i in range(3 if not rows else 1) %}
+  <div class="row client-row">
+    <input name="client_name" placeholder="Full name">
+    <input name="client_phone" placeholder="Phone">
+    <select name="client_role">{% for r in ['Owner', 'Purchaser', 'Willing purchaser', 'Co-applicant'] %}<option>{{ r }}</option>{% endfor %}</select>
+  </div>
+  {% endfor %}
+  </div>
+  <button type="button" class="text-button" data-copy-client>+ Another client (copies the surname)</button>
+</fieldset>

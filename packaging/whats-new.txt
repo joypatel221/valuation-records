@@ -1,0 +1,15 @@
+Rounding to the lakh is now exact to the last rupee.
+A new lock screen, with your practice name, the day and the time. You can show the password as you type it.
+Formulas: add your own values, or change how a figure is worked out. It is on the Formats screen, under Formulas.
+Each formula starts on a date you choose, so reports already sent keep their figures.
+A new account starts empty, with a short list of what to set up first.
+Documents can be added on the Documents page of the form as well as on the case, and they open inside the program.
+Dates have a calendar button. Lists show an arrow, and long lists can be searched and ticked.
+The words are larger and darker. Choose the size you like in Settings, under Text size.
+Changing between light and dark is now quick.
+You can now restore a backup yourself: in Settings under Backups, or when setting up a new laptop.
+Reports are now finished in Word: make the Word file, change anything you like in it, then make the final PDF.
+Site photos are cut to one shape, so they line up on the page.
+Each case now shows what to do next at the top. The property form is in pages and saves as you go.
+Stamps can be set per firm, like letterheads. New look with icons in the top bar.
+Updates can now be installed from a pen drive or a file, with one click.

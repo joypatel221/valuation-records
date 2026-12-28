@@ -1,0 +1,20 @@
+{# Form 170 annexure to item 8(C)(ii): technical details of each building #}
+<details class="tech-details">
+  <summary><b>Technical details of the buildings</b> <span class="sub">· annexure to item 8(C)(ii), 22 items</span></summary>
+  <p class="sub">Fill in what applies and leave the rest. Grey entries for the main building come from the Building section and are used unless you type over them.</p>
+  <div class="table-scroll">
+  <table class="sheds tech" id="tech-table">
+    <thead><tr><th>#</th><th>Item</th>{% for _, label in tech_cols %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% set tech = data.get('tech') or {} %}
+    {% for key, no, label in tech_rows %}
+      <tr><td class="sr">{{ no }}</td><td class="item">{{ label }}</td>
+      {% for col, col_label in tech_cols %}
+        <td><input name="tech__{{ key }}__{{ col }}" class="text" aria-label="{{ label }}, {{ col_label }}" value="{{ (tech.get(key) or {}).get(col, '') }}"
+          {% if col == 'main' and result.tech_defaults.get(key) %}placeholder="{{ result.tech_defaults[key] }}"{% endif %}></td>
+      {% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</details>

@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 import random
 from datetime import datetime
+from functools import lru_cache
 
 from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QTimer, QVariantAnimation
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
@@ -21,14 +22,67 @@ SUBJECT = QRectF(-62, 0, 124, 98)                          # the plot being valu
 GROUND, INK = QColor("#101010"), QColor("#ffffff")
 
 
-def _turn(u: float, v: float) -> QPointF:
+def turn(u: float, v: float) -> QPointF:
     return QPointF(u * math.cos(TILT) - v * math.sin(TILT), u * math.sin(TILT) + v * math.cos(TILT))
 
 
-def _ink(strength: float) -> QColor:
+def ink(strength: float) -> QColor:
     c = QColor(INK)
     c.setAlphaF(max(0.0, min(1.0, strength)))
     return c
+
+
+@lru_cache(maxsize=1)
+def plan() -> tuple[list, list]:
+    """The plan, worked out once: its lines (points, strength, width, when each starts) and the plot numbers."""
+    lines: list[tuple[list[QPointF], float, float, float]] = []
+    numbers: list[tuple[QPointF, str]] = []
+
+    def line(pts, strength: float, width: float, start: float):
+        lines.append(([turn(*p) for p in pts], strength, width, start))
+    rnd = random.Random(77)
+    no = 41
+    for col in range(-3, 4):
+        for row in range(-4, 5):
+            x = col * (BLOCK_W + LANE) + (ROAD - LANE if col > 0 else 0) - BLOCK_W / 2
+            y = row * (BLOCK_H + LANE) + (ROAD - LANE if row > 0 else 0) - BLOCK_H / 2
+            start = min(0.55, math.hypot(x + BLOCK_W / 2, y + BLOCK_H / 2) / 1900)
+            line([(x, y), (x + BLOCK_W, y), (x + BLOCK_W, y + BLOCK_H), (x, y + BLOCK_H), (x, y)], .42, 1.3, start)
+            line([(x, y + BLOCK_H / 2), (x + BLOCK_W, y + BLOCK_H / 2)], .24, 1, start + .08)
+            for half in (0, 1):
+                middle = col == 0 and row == 0 and half == 1
+                cuts = [x, *([-62, 62] if middle else []), x + BLOCK_W]
+                if not middle:
+                    at = x
+                    while (at := at + rnd.randint(44, 88)) < x + BLOCK_W - 40:
+                        cuts.insert(-1, at)
+                top = y + half * BLOCK_H / 2
+                for c in cuts[1:-1]:
+                    line([(c, top), (c, top + BLOCK_H / 2)], .24, 1, start + .12)
+                for a, b in zip(cuts, cuts[1:]):
+                    no += 1
+                    if not (middle and a == -62):
+                        numbers.append((turn((a + b) / 2, top + BLOCK_H / 4), str(no % 260 + 11)))
+                        if rnd.random() < .5 and b - a > 54:        # the building standing on it
+                            inset = rnd.randint(9, 14)
+                            line([(a + inset, top + 14), (b - inset, top + 14), (b - inset, top + 34),
+                                        (a + inset, top + 34), (a + inset, top + 14)], .13, 1, start + .2)
+    return lines, numbers
+
+
+def part_of(pts: list[QPointF], t: float) -> QPolygonF:
+    """The first part of a line, as far as the pen has got."""
+    if t >= 1:
+        return QPolygonF(pts)
+    lengths = [math.hypot(b.x() - a.x(), b.y() - a.y()) for a, b in zip(pts, pts[1:])]
+    left, out = sum(lengths) * t, [pts[0]]
+    for a, b, n in zip(pts, pts[1:], lengths):
+        if left < n:
+            out.append(a + (b - a) * (left / n if n else 0))
+            break
+        out.append(b)
+        left -= n
+    return QPolygonF(out)
 
 
 class SurveySheet(QWidget):
@@ -36,48 +90,13 @@ class SurveySheet(QWidget):
         super().__init__()
         self.setMinimumWidth(1)
         self.practice = ""
-        self.lines: list[tuple[list[QPointF], float, float, float]] = []   # points, strength, width, when it starts
-        self.numbers: list[tuple[QPointF, str]] = []
-        self._plan()
+        self.lines, self.numbers = plan()
         self.done = 1.0
         self.logo = QPixmap(str(picture("logo-white.png")))
         self.anim = QVariantAnimation(self, startValue=0.0, endValue=1.0, duration=1500)
         self.anim.setEasingCurve(QEasingCurve.OutCubic)
         self.anim.valueChanged.connect(self._step)
         self.clock = QTimer(self, interval=5000, timeout=self.update)
-
-    # ---------------------------------------------------------------- the plan, worked out once
-    def _plan(self):
-        rnd = random.Random(77)
-        no = 41
-        for col in range(-3, 4):
-            for row in range(-4, 5):
-                x = col * (BLOCK_W + LANE) + (ROAD - LANE if col > 0 else 0) - BLOCK_W / 2
-                y = row * (BLOCK_H + LANE) + (ROAD - LANE if row > 0 else 0) - BLOCK_H / 2
-                start = min(0.55, math.hypot(x + BLOCK_W / 2, y + BLOCK_H / 2) / 1900)
-                self._line([(x, y), (x + BLOCK_W, y), (x + BLOCK_W, y + BLOCK_H), (x, y + BLOCK_H), (x, y)], .42, 1.3, start)
-                self._line([(x, y + BLOCK_H / 2), (x + BLOCK_W, y + BLOCK_H / 2)], .24, 1, start + .08)
-                for half in (0, 1):
-                    middle = col == 0 and row == 0 and half == 1
-                    cuts = [x, *([-62, 62] if middle else []), x + BLOCK_W]
-                    if not middle:
-                        at = x
-                        while (at := at + rnd.randint(44, 88)) < x + BLOCK_W - 40:
-                            cuts.insert(-1, at)
-                    top = y + half * BLOCK_H / 2
-                    for c in cuts[1:-1]:
-                        self._line([(c, top), (c, top + BLOCK_H / 2)], .24, 1, start + .12)
-                    for a, b in zip(cuts, cuts[1:]):
-                        no += 1
-                        if not (middle and a == -62):
-                            self.numbers.append((_turn((a + b) / 2, top + BLOCK_H / 4), str(no % 260 + 11)))
-                            if rnd.random() < .5 and b - a > 54:        # the building standing on it
-                                inset = rnd.randint(9, 14)
-                                self._line([(a + inset, top + 14), (b - inset, top + 14), (b - inset, top + 34),
-                                            (a + inset, top + 34), (a + inset, top + 14)], .13, 1, start + .2)
-
-    def _line(self, pts, strength: float, width: float, start: float):
-        self.lines.append(([_turn(*p) for p in pts], strength, width, start))
 
     # ---------------------------------------------------------------- drawing it
     def play(self):
@@ -98,24 +117,9 @@ class SurveySheet(QWidget):
         self.update()
 
     def _pen(self, p, strength: float, width: float):
-        pen = QPen(_ink(strength), width)
+        pen = QPen(ink(strength), width)
         pen.setCosmetic(True)
         p.setPen(pen)
-
-    @staticmethod
-    def _part(pts: list[QPointF], t: float) -> QPolygonF:
-        """The first part of a line, as far as the pen has got."""
-        if t >= 1:
-            return QPolygonF(pts)
-        lengths = [math.hypot(b.x() - a.x(), b.y() - a.y()) for a, b in zip(pts, pts[1:])]
-        left, out = sum(lengths) * t, [pts[0]]
-        for a, b, n in zip(pts, pts[1:], lengths):
-            if left < n:
-                out.append(a + (b - a) * (left / n if n else 0))
-                break
-            out.append(b)
-            left -= n
-        return QPolygonF(out)
 
     def _font(self, size: float, serif: bool = False, weight=QFont.Normal) -> QFont:
         f = QFont(theme.SERIF if serif else theme.ui_font())
@@ -138,14 +142,14 @@ class SurveySheet(QWidget):
             part = (t - start) / .4
             if part > 0:
                 self._pen(p, strength, width)
-                p.drawPolyline(self._part(pts, part))
+                p.drawPolyline(part_of(pts, part))
         self._river(p, t)
         late = max(0.0, min(1.0, (t - .72) / .28))
         if late:
             f = QFont(theme.ui_font())
             f.setPixelSize(11)
             p.setFont(f)
-            p.setPen(_ink(.34 * late))
+            p.setPen(ink(.34 * late))
             for at, text in self.numbers:
                 if not self._wet(at):
                     p.drawText(QRectF(at.x() - 20, at.y() - 1, 40, 16), Qt.AlignCenter, text)
@@ -191,7 +195,7 @@ class SurveySheet(QWidget):
         p.save()
         p.rotate(math.degrees(TILT))
         s = SUBJECT
-        p.fillRect(s, _ink(t))
+        p.fillRect(s, ink(t))
         dark = QColor(GROUND)
         dark.setAlphaF(t)
         house = QRectF(s.x() + 26, s.y() + 18, 72, 44)
@@ -236,13 +240,13 @@ class SurveySheet(QWidget):
         p.save()
         p.setOpacity(t)
         p.fillRect(w - box, 0, box, box, GROUND)
-        p.setPen(QPen(_ink(.55), 1))
+        p.setPen(QPen(ink(.55), 1))
         p.drawPolyline(QPolygonF([QPointF(w - box, 0), QPointF(w - box, box), QPointF(w, box)]))
         p.translate(w - box / 2, box * .6)
         p.setBrush(Qt.NoBrush)
-        p.setPen(QPen(_ink(.8 * t), 1.2))
+        p.setPen(QPen(ink(.8 * t), 1.2))
         p.drawEllipse(QPointF(0, 0), r, r)
-        p.setBrush(_ink(t))
+        p.setBrush(ink(t))
         p.drawPolygon(QPolygonF([QPointF(0, -r * 1.25), QPointF(r * .42, r * .6), QPointF(0, r * .25)]))
         p.setBrush(GROUND)
         p.drawPolygon(QPolygonF([QPointF(0, -r * 1.25), QPointF(-r * .42, r * .6), QPointF(0, r * .25)]))
@@ -254,7 +258,7 @@ class SurveySheet(QWidget):
         """As on a drawing sheet: whose it is, the day and the time."""
         top, edge, gap = h - block, theme.px(28), theme.px(18)
         p.fillRect(0, top, w, block, GROUND)
-        p.setPen(QPen(_ink(.55), 1))
+        p.setPen(QPen(ink(.55), 1))
         p.drawLine(0, top, w, top)
         now = datetime.now()
         day = f"{now.day} {now:%B %Y}"
@@ -267,12 +271,12 @@ class SurveySheet(QWidget):
             if x - width < w * .42:                          # a narrow window keeps the name instead
                 break
             x -= width
-            p.setPen(QPen(_ink(.55), 1))
+            p.setPen(QPen(ink(.55), 1))
             p.drawLine(x, top, x, h)
-            p.setPen(_ink(.62))
+            p.setPen(ink(.62))
             p.setFont(small)
             p.drawText(QRectF(x + gap, top + block * .24, width, block * .22), Qt.AlignLeft | Qt.AlignVCenter, head)
-            p.setPen(_ink(1))
+            p.setPen(ink(1))
             p.setFont(big)
             p.drawText(QRectF(x + gap, top + block * .46, width, block * .34), Qt.AlignLeft | Qt.AlignVCenter, text)
         left = edge
@@ -285,5 +289,5 @@ class SurveySheet(QWidget):
             left += int(logo.width() / ratio) + theme.px(14)
         p.setFont(self._font(14, True, QFont.DemiBold))
         name = p.fontMetrics().elidedText(self.practice or "Valuation Records", Qt.ElideRight, x - left - gap)
-        p.setPen(_ink(1))
+        p.setPen(ink(1))
         p.drawText(QRectF(left, top, x - left, block), Qt.AlignLeft | Qt.AlignVCenter, name)

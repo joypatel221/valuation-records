@@ -19,6 +19,7 @@ from .. import fields, services
 from ..db import Case, Property, SessionLocal, get_settings
 from . import theme
 from .documents_panel import DocumentsPanel
+from .drawings import Band, PlotSketch
 from .widgets import Field, Grid, Ledger, Panel, RowTable, button, hrule, label
 
 
@@ -80,9 +81,16 @@ class PropertyScreen(QWidget):
         self.dirty = False
         self.method_chosen = True
         self.setObjectName("page")
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(40, 26, 40, 0)
+        whole = QVBoxLayout(self)
+        whole.setContentsMargins(0, 0, 0, 0)
+        whole.setSpacing(0)
+        self.band = Band("cases")
+        self.band.lay.setContentsMargins(40, 12, 40, 14)
+        whole.addWidget(self.band)
+        outer = QVBoxLayout()
+        outer.setContentsMargins(40, 14, 40, 0)
         outer.setSpacing(10)
+        whole.addLayout(outer, 1)
         head = QHBoxLayout()
         titles = QVBoxLayout()
         titles.setSpacing(2)
@@ -91,10 +99,9 @@ class PropertyScreen(QWidget):
         titles.addWidget(label("Property details", "h1"))
         head.addLayout(titles)
         head.addStretch(1)
-        self.progress = label("", "sub")
+        self.progress = label("", "nexttext")
         head.addWidget(self.progress, 0, Qt.AlignBottom)
-        outer.addLayout(head)
-        outer.addWidget(hrule(ink=True))
+        self.band.lay.addLayout(head)
 
         body = QHBoxLayout()
         body.setSpacing(22)
@@ -171,7 +178,7 @@ class PropertyScreen(QWidget):
         self.nav.clear()
         self.view = view
         self._signature = (view.name, json.dumps(view.layout, sort_keys=True, default=str), tuple(view.format_names))
-        self.sheds = self.shedx = self.tech = self.maps_btn = self.links = None
+        self.sheds = self.shedx = self.tech = self.maps_btn = self.links = self.sketch = None
         self.shed_value = None
         self.fields: dict[str, Field] = {}
         self.sections: dict[str, QWidget] = {}
@@ -199,6 +206,10 @@ class PropertyScreen(QWidget):
             head.addStretch(1)
             lay.addLayout(head)
             lay.addWidget(hrule(ink=True))
+            if key == "boundaries":
+                self.sketch = PlotSketch(ground=True)       # drawn again as he types the four sides
+                theme.sized(self.sketch, lambda w: w.setFixedHeight(theme.px(205)))
+                lay.addWidget(self.sketch)
             if key == "documents":
                 lay.addWidget(self.docs)
                 self.docs.show()
@@ -304,6 +315,7 @@ class PropertyScreen(QWidget):
 
     def _build_sidebar(self):
         self.values = Panel("Values")
+        self.values.setObjectName("titleblock")         # dark, like a drawing's title block
         self.mv_label = label("Market value", "flabel")
         self.values.add(self.mv_label)
         self.mv = label("—", "big")
@@ -499,6 +511,8 @@ class PropertyScreen(QWidget):
             self.save(quiet=True)
         self.page_key = key
         self._show_page()
+        if key == "boundaries" and self.sketch is not None:
+            self.sketch.play()
         self.scroll.verticalScrollBar().setValue(0)
         first = next((w for n, w in self.fields.items() if n in self.sections[key].names and w.isVisibleTo(self)),
                      None)
@@ -512,6 +526,9 @@ class PropertyScreen(QWidget):
             self.go_page(keys[i + d])
         elif self.can_leave():
             self.win.go("case", case_id=self.case_id)
+
+    def play(self):
+        self.band.play()
 
     def dress_parts(self) -> list[QWidget]:
         """Everything but the pages of the form he isn't on: those are dressed when he turns to them."""
@@ -527,6 +544,8 @@ class PropertyScreen(QWidget):
     def _fit_grids(self):
         self.layout().activate()
         room = self.scroll.viewport().width() - 14
+        if getattr(self, "sketch", None) is not None:
+            self.sketch.setVisible(self.height() >= theme.px(560))      # on a short screen the boxes come first
         for g in getattr(self, "grids", []):
             g.set_room(room)
         if getattr(self, "links", None) is not None:
@@ -602,6 +621,8 @@ class PropertyScreen(QWidget):
                 for p, km in comps)
         self.comps_text.setText(comp_html or "None yet. Past cases by the same method within 1 km (or in the same area "
                                              "or TP scheme) appear here once they have values.")
+        if self.sketch is not None:
+            self.sketch.set_property(data, result)
         for name, w in self.fields.items():
             w.set_placeholder(result["placeholders"].get(name, ""))
             if w.f.control == "segmented":

@@ -62,7 +62,7 @@ class AddFormat(QDialog):
 
 class FormatsScreen(Page):
     def __init__(self, win):
-        super().__init__(win, "Report formats")
+        super().__init__(win, "Report formats", "formats")
         self.set_crumb("What each format's property form asks for")
         self.actions.addWidget(button("Formulas…", "secondary", lambda: win.go("formulas")))
         self.fmt_id: int | None = None

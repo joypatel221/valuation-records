@@ -41,7 +41,7 @@ def for_cases(f: dict) -> str:
 
 class FormulasScreen(Page):
     def __init__(self, win):
-        super().__init__(win, "Formulas")
+        super().__init__(win, "Formulas", "formats")
         self.set_crumb("Formats")
         self.actions.addWidget(button("Back to formats", "secondary", lambda: win.go("formats")))
         self.outer.addWidget(label(

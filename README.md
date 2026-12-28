@@ -35,6 +35,8 @@ to the final signed report. Offline, encrypted, and built for one valuer's own l
 ### Cases
 - Six stages: allotted, site visit, drafted, sent, invoiced and paid.
 - Each case shows the one thing to do next, and the dashboard shows work in progress and fees owed.
+- The dashboard draws the cases as plots on a plan: filled in to do, hatched when the fee is still to come. Click a plot to open its case.
+- Each case has a sketch of its property and its four neighbours, drawn from the form as it is typed.
 - The property form is in pages, saves as you move on, and marks what is missing without blocking.
 - Switches for yes/no, buttons for short choices, a calendar for dates, and searchable lists.
 

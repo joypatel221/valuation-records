@@ -529,3 +529,117 @@ def test_lock_screen_draws_at_any_size_and_gives_way_when_narrow(qapp, key):
     qapp.processEvents()
     assert lock.sheet.isHidden() and not lock.password.isHidden()
     lock.close()
+
+
+# ---------------------------------------------------------------- the drawings on the other screens
+
+@pytest.fixture
+def still(monkeypatch):
+    """No movement: each drawing is finished at once."""
+    monkeypatch.setattr("app.desktop.drawings.moving", lambda: False)
+    monkeypatch.setattr("app.desktop.window.moving", lambda: False)
+
+
+def test_the_dashboards_plan_has_a_plot_for_each_case_and_opens_it(qapp, key, still):
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from app.desktop.window import MainWindow
+    first, second = _case(FLAT), _case()
+    with SessionLocal() as db:
+        services.set_status(db, db.get(Case, first), "paid")
+    win = MainWindow()
+    win.resize(1900, 1000)
+    win.show()
+    win.unlocked(key)
+    d = win.screens["dashboard"]
+    kinds = {c["id"]: c["kind"] for _, c in d.plan.given}
+    assert kinds == {first: "done", second: "open"}
+    assert d.need.text() == "1 case to work on." and d.carry_id == second
+    plot = next(r for r, c in d.plan.given if c["id"] == second)
+    at = d.plan._at(plot.center())
+    d.plan.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, at, at, Qt.NoButton, Qt.NoButton, Qt.NoModifier))
+    assert d.plan.over["id"] == second and any("Ramesh Shah" in line for line in d.plan.over["lines"])
+    assert not d.plan.grab().isNull()                       # with the note beside the plot
+    d.plan.mousePressEvent(QMouseEvent(QEvent.MouseButtonPress, at, at, Qt.LeftButton, Qt.LeftButton, Qt.NoModifier))
+    assert win.current == "case" and win.screens["case"].case_id == second
+    d.plan.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, QPointF(1, 1), QPointF(1, 1), Qt.NoButton, Qt.NoButton,
+                                      Qt.NoModifier))
+    assert d.plan.over is None
+    win.close()
+
+
+def test_an_empty_plan_says_so(qapp, key, still):
+    from app.desktop.window import MainWindow
+    win = MainWindow()
+    win.show()
+    win.unlocked(key)
+    d = win.screens["dashboard"]
+    assert "empty" in d.need.text() and d.carry.isHidden() and d.key.isHidden() and not d.plan.given
+    win.close()
+
+
+def test_the_sketch_follows_the_form(qapp, key, still):
+    from app.desktop.window import MainWindow
+    win = MainWindow()
+    win.resize(1500, 950)
+    win.show()
+    win.unlocked(key)
+    win.go("property", case_id=_case(FLAT))
+    p = win.screens["property"]
+    p.go_page("boundaries")
+    p.fields["north_doc"].set_value("18 mt. T.P. road")
+    p.recalc()
+    assert p.sketch.sides["north"] == "18 mt. T.P. road" and p.sketch.kind == "unit"
+    assert "not to scale" in p.sketch.caption
+    p.save(quiet=True)
+    win.go("case", case_id=p.case_id)
+    assert win.screens["case"].sketch.sides["north"] == "18 mt. T.P. road"
+    win.close()
+
+
+@pytest.mark.parametrize("data, result, kind, name", [
+    ({}, {}, "none", ""),
+    ({"unit_no": "Flat no.- D-604", "area_doc": 115.6}, {"method": "Composite"}, "unit", "D-604"),
+    ({"fp_no": "F.P. no.- 27", "land_area_doc": 420.0}, {"method": "L&B"}, "plot", "F.P. 27"),
+    ({"property_type": "Factory", "north_site": "Road"}, {"method": "L&B", "industrial": True}, "sheds", "Factory"),
+])
+def test_what_the_sketch_draws(qapp, data, result, kind, name):
+    from app.desktop.drawings import PlotSketch
+    s = PlotSketch(ground=True)
+    s.set_property(data, result)
+    assert (s.kind, s.name) == (kind, name)
+    for size in ((400, 236), (120, 90)):
+        s.resize(*size)
+        for done in (0.0, 0.5, 1.0):
+            s.done = done
+            assert not s.grab().isNull()
+
+
+def test_the_stage_line_draws_every_status(qapp):
+    from app.db import STATUSES
+    from app.desktop.drawings import StageLine
+    s = StageLine()
+    for width in (900, 260):
+        s.resize(width, 60)
+        for at, (status, _) in enumerate(STATUSES):
+            s.set_status(status)
+            assert s.cancelled == (status == "cancelled") and (s.cancelled or s.at == at)
+            assert not s.grab().isNull()
+
+
+def test_drawings_play_once_and_come_to_rest(qapp, key):
+    from PySide6.QtTest import QTest
+    from app.desktop import drawings
+    from app.desktop.window import MainWindow
+    win = MainWindow()
+    win.show()
+    win.lock_screen.password.setText(PASSWORD)
+    win.lock_screen.unlock()
+    QTest.qWait(1500)
+    d = win.screens["dashboard"]
+    assert d.plan.done == 1.0 and not win.centralWidget().findChildren(drawings.Slide)
+    win.go("cases")
+    win.go("dashboard")                                     # left half drawn: finished, and nothing still running
+    band = win.screens["cases"].band
+    assert band.done == 1.0 and band.anim.state() == band.anim.State.Stopped
+    win.close()

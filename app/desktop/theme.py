@@ -15,10 +15,10 @@ from shiboken6 import isValid
 
 LIGHT = {"paper": "#f4f4f2", "sheet": "#ffffff", "ink": "#121212", "ink2": "#3a3a3a", "ink3": "#595959",
          "rule": "#d9d9d6", "rule2": "#ececea", "field": "#ffffff", "fieldrule": "#b9b9b5", "hover": "#efefed",
-         "inv": "#121212", "invtext": "#ffffff"}
+         "inv": "#121212", "invtext": "#ffffff", "titleedge": "#101010"}
 DARK = {"paper": "#0b0b0b", "sheet": "#141414", "ink": "#ededeb", "ink2": "#c8c8c4", "ink3": "#a6a6a0",
         "rule": "#2e2e2c", "rule2": "#212120", "field": "#0f0f0f", "fieldrule": "#4a4a47", "hover": "#1d1d1c",
-        "inv": "#ededeb", "invtext": "#0b0b0b"}
+        "inv": "#ededeb", "invtext": "#0b0b0b", "titleedge": "#4a4a47"}
 SERIF, SANS = "Cambria", "Segoe UI"
 
 QSS = """
@@ -59,6 +59,24 @@ QLabel#flash {{ background: {sheet}; border: none; border-left: 3px solid {ink};
 QLabel#flash[error="true"] {{ border-left: 6px solid {ink}; font-weight: 600; }}
 QLabel#needsdoc {{ background: {hover}; border-left: 2px solid {ink}; padding: 5px 9px; font-size: 9.5pt; }}
 QLabel#recovery {{ font-family: Consolas; font-size: 17pt; letter-spacing: 2px; border: 2px dashed {ink}; padding: 14px; background: {sheet}; }}
+
+/* the dark heading of each screen, and the values' title block: the same in both colours */
+QWidget#band QLabel, QFrame#titleblock QLabel {{ color: #ffffff; background: transparent; }}
+QWidget#band QLabel#crumb, QWidget#band QLabel#sub, QWidget#band QLabel#nextlabel, QFrame#titleblock QLabel#sub,
+  QFrame#titleblock QLabel#mono, QFrame#titleblock QLabel#flabel {{ color: #c9c9c5; }}
+QWidget#band QPushButton {{ background: #ffffff; color: #101010; border: 1px solid #ffffff; }}
+QWidget#band QPushButton:hover {{ background: #dededa; border-color: #dededa; }}
+QWidget#band QPushButton#secondary {{ background: #101010; color: #ffffff; border: 1px solid #8a8a86; }}
+QWidget#band QPushButton#secondary:hover {{ border-color: #ffffff; background: #262626; }}
+QWidget#band QPushButton#link {{ background: transparent; border: none; color: #dededa; }}
+QWidget#band QPushButton#link:hover {{ color: #ffffff; }}
+QWidget#band QFrame#nextstep {{ background: transparent; border: none; border-left: 4px solid #ffffff; }}
+QFrame#counts {{ background: transparent; border: none; border-top: 1px solid #6e6e6a; }}
+QWidget#band QFrame#count {{ background: transparent; border: none; border-right: 1px solid #4a4a47; }}
+QWidget#band QFrame#count[last="true"] {{ border-right: none; }}
+QWidget#band QFrame#count:hover {{ background: #262626; }}
+QWidget#band QLabel#count, QWidget#band QLabel#count:hover {{ background: transparent; border: none; }}
+QFrame#titleblock {{ background: #101010; border: 1px solid {titleedge}; }}
 
 /* panels: a ruled sheet with a heavy top edge */
 QFrame#panel {{ background: {sheet}; border: 1px solid {rule}; }}

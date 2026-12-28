@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
@@ -17,6 +17,7 @@ from .. import backup, fields, services
 from ..config import BACKUP_DIR
 from ..db import DOCUMENT_KINDS, PHOTO_KINDS, PURPOSES, STATUSES, Bank, Case, SessionLocal, get_settings, next_ref_no
 from . import theme
+from .drawings import Band, CasePlan, Drawn, PlotSketch, StageLine
 from .widgets import DateBox, Fold, Ledger, Panel, Segmented, button, expanding, hrule, label, status_text
 
 
@@ -31,10 +32,14 @@ def ddmmyyyy(d) -> str:
     return d.strftime("%d-%m-%Y")
 
 
-class Page(QScrollArea):
-    """A screen: a scrolling sheet with a heading and a heavy rule under it."""
+def greeting(hour: int) -> str:
+    return "Good morning" if 4 <= hour < 12 else "Good afternoon" if 12 <= hour < 17 else "Good evening"
 
-    def __init__(self, win, title: str = ""):
+
+class Page(QScrollArea):
+    """A screen: a scrolling sheet under a dark heading, with the plan and the screen's own mark in it."""
+
+    def __init__(self, win, title: str = "", mark: str = ""):
         super().__init__()
         self.win = win
         self.setWidgetResizable(True)
@@ -42,11 +47,17 @@ class Page(QScrollArea):
         body = QWidget()
         body.setObjectName("scrollBody")
         self.setWidget(body)
-        self.outer = QVBoxLayout(body)
-        self.outer.setContentsMargins(40, 28, 40, 48)
+        whole = QVBoxLayout(body)
+        whole.setContentsMargins(0, 0, 0, 0)
+        whole.setSpacing(0)
+        self.band = Band(mark)
+        whole.addWidget(self.band)
+        self.outer = QVBoxLayout()
+        self.outer.setContentsMargins(40, 24, 40, 48)
         self.outer.setSpacing(16)
-        head = QHBoxLayout()
-        titles = QVBoxLayout()
+        whole.addLayout(self.outer, 1)
+        head = self.head = QHBoxLayout()
+        titles = self.titles = QVBoxLayout()
         titles.setSpacing(2)
         self.crumb = label("", "crumb")
         self.crumb.setVisible(False)
@@ -57,8 +68,12 @@ class Page(QScrollArea):
         head.addStretch(1)
         self.actions = QHBoxLayout()
         head.addLayout(self.actions)
-        self.outer.addLayout(head)
-        self.outer.addWidget(hrule(ink=True))
+        self.band.lay.addLayout(head)
+
+    def play(self):
+        """The screen was opened: its drawings draw themselves."""
+        for w in self.widget().findChildren(Drawn):
+            w.play()
 
     def set_crumb(self, text: str):
         self.crumb.setText(text)
@@ -106,7 +121,33 @@ def fill(t: QTableWidget, rows: list[list[str]], keys: list | None = None, min_r
 class DashboardScreen(Page):
     def __init__(self, win):
         super().__init__(win, "Dashboard")
-        self.actions.addWidget(button("New case", on_click=lambda: win.go("new_case")))
+        self.h1.setObjectName("welcome")
+        self.h1.setWordWrap(True)
+        self.need = label("", "nexttext", wrap=True)
+        self.titles.addWidget(self.need)
+        self.titles.addSpacing(10)
+        self.carry_id = None
+        self.carry = button("", on_click=lambda: win.go("case", case_id=self.carry_id))
+        self.new_btn = button("New case", "secondary", lambda: win.go("new_case"))
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        row.addWidget(self.carry)
+        row.addWidget(self.new_btn)
+        row.addStretch(1)
+        self.titles.addLayout(row)
+        self.titles.addSpacing(10)
+        self.key = label("■  to do      ▨  fee to come      □  finished", "sub")
+        self.titles.addWidget(self.key)
+        self.titles.addSpacing(12)
+        self.titles.addStretch(1)
+        self.plan = CasePlan()
+        self.plan.opened.connect(lambda i: win.go("case", case_id=i))
+        theme.sized(self.plan, lambda w: w.setFixedHeight(theme.px(226)))
+        self.head.setStretch(0, 2)
+        self.head.setStretch(1, 0)
+        self.head.insertWidget(1, self.plan, 3)
+        self.band.lay.setContentsMargins(40, 14, 40, 0)
+        self.band.lay.setSpacing(0)
         self.start = Panel("Getting started")
         self.start_box = QVBoxLayout()
         self.start_box.setSpacing(6)
@@ -115,11 +156,10 @@ class DashboardScreen(Page):
         hide.addStretch(1)
         hide.addWidget(button("Hide this list", "link", self.hide_start))
         self.start.add(hide)
-        self.outer.addWidget(self.start)
         self.backup_note = label("", "flash", wrap=True)
         self.outer.addWidget(self.backup_note)
         self.counts = QFrame()
-        self.counts.setObjectName("panel")
+        self.counts.setObjectName("counts")
         self.count_grid = QHBoxLayout(self.counts)
         self.count_grid.setContentsMargins(0, 0, 0, 0)
         self.count_grid.setSpacing(0)
@@ -138,7 +178,8 @@ class DashboardScreen(Page):
             cell.mousePressEvent = lambda _e, k=key: self.win.go("cases", status=k)
             self.count_labels[key] = n
             self.count_grid.addWidget(cell, 1)
-        self.outer.addWidget(self.counts)
+        cell.setProperty("last", True)
+        self.band.lay.addWidget(self.counts)
         two = QHBoxLayout()
         two.setSpacing(20)
         self.progress = Panel("In progress")
@@ -154,6 +195,7 @@ class DashboardScreen(Page):
         two.addWidget(self.progress, 1, Qt.AlignTop)
         two.addWidget(self.unpaid, 1, Qt.AlignTop)
         self.outer.addLayout(two)
+        self.outer.addWidget(self.start)            # under the day's work; first when there is none yet
         self.footnote = label("", "sub")
         self.outer.addWidget(self.footnote)
         self.outer.addStretch(1)
@@ -181,16 +223,54 @@ class DashboardScreen(Page):
     def _open(self, table, r):
         self.win.go("case", case_id=table.item(r, 0).data(Qt.UserRole))
 
+    def _load_plan(self, db, open_cases, unpaid, steps: dict, waiting: int):
+        """The heading: a greeting, what is waiting, and the plan with a plot for each case."""
+        now = datetime.now()
+        self.set_crumb(f"{now:%A}, {now.day} {now:%B %Y}")
+        self.h1.setText(greeting(now.hour))
+        known = {c.id for c in [*open_cases, *unpaid]}
+        done = db.scalars(select(Case).where(Case.status != "cancelled", Case.id.not_in(known))
+                          .order_by(Case.ref_no.desc()).limit(60)).all()
+
+        def plot(c, kind):
+            p = c.property
+            what = ", ".join(x for x in (p.property_type, p.building, p.locality) if x) if p else ""
+            last = "Next: " + steps[c.id] if c.id in steps else \
+                f"{c.status_label}, fee {fields.inr(c.fee) or 'not entered'}" if kind == "unpaid" else c.status_label
+            return {"id": c.id, "ref": c.ref_no, "kind": kind,
+                    "lines": [x for x in (f"{c.ref_no}  {c.client_names}", what, last) if x]}
+        self.plan.set_cases([plot(c, "open") for c in open_cases] + [plot(c, "unpaid") for c in unpaid]
+                            + [plot(c, "open" if c.status in ("allotted", "site_visit", "draft") else "done") for c in done])
+        self.key.setVisible(bool(self.plan.cases) and not self.plan.isHidden())
+        if waiting:
+            self.need.setText(f"{waiting} case{'s' if waiting > 1 else ''} to work on.")
+        elif known or done:
+            self.need.setText("Nothing is waiting for you.")
+        else:
+            self.need.setText("Your plan is empty. Each case you add becomes a plot on it.")
+        first = open_cases[0] if open_cases else None
+        self.carry_id = first.id if first else None
+        self.carry.setText(f"Carry on with {first.ref_no}" if first else "")
+        self.carry.setVisible(first is not None)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        wide = self.viewport().width() >= theme.px(740)
+        self.plan.setVisible(wide)
+        self.key.setVisible(wide and bool(self.plan.cases))
+
     def load(self, **kw):
         with SessionLocal() as db:
             counts = dict(db.execute(select(Case.status, func.count()).group_by(Case.status)).all())
             open_cases = db.scalars(select(Case).where(Case.status.in_(["allotted", "site_visit", "draft"]))
                                     .order_by(Case.allotment_date.desc(), Case.ref_no.desc()).limit(12)).all()
             unpaid = db.scalars(select(Case).where(Case.status.in_(["sent", "invoiced"])).order_by(Case.report_date)).all()
+            steps = {c.id: services.case_next(db, c)[1] for c in open_cases}
+            self._load_plan(db, open_cases, unpaid, steps, sum(counts.get(k, 0) for k in ("allotted", "site_visit", "draft")))
             for k, n in self.count_labels.items():
                 n.setText(str(counts.get(k, 0)))
             fill(self.progress_table, [[c.ref_no, f"{c.client_names}\n{c.branch.label if c.branch else ''}",
-                                        ddmmyyyy(c.allotment_date), services.case_next(db, c)[1]]
+                                        ddmmyyyy(c.allotment_date), steps[c.id]]
                                        for c in open_cases], [c.id for c in open_cases])
             fill(self.unpaid_table, [[c.ref_no, c.branch.label if c.branch else c.client_names,
                                       ddmmyyyy(c.report_date), fields.inr(c.fee)] for c in unpaid], [c.id for c in unpaid])
@@ -214,7 +294,7 @@ class DashboardScreen(Page):
 
 class CasesScreen(Page):
     def __init__(self, win):
-        super().__init__(win, "Cases")
+        super().__init__(win, "Cases", "cases")
         self.actions.addWidget(button("New case", on_click=lambda: win.go("new_case")))
         bar = QHBoxLayout()
         self.q = QLineEdit()
@@ -269,7 +349,7 @@ class CasesScreen(Page):
                 p = c.property
                 prop = ""
                 if p:
-                    prop = p.property_type + (f", {p.building}" if p.building else "")
+                    prop = ", ".join(x for x in (p.property_type, p.building) if x)
                     where = " · ".join(x for x in (p.locality, p.tp_scheme) if x) + (f", {p.fp_no}" if p.fp_no else "")
                     prop += f"\n{where}" if where else ""
                 rows.append([c.ref_no, c.client_names, prop, c.branch.label if c.branch else "", ddmmyyyy(c.allotment_date),
@@ -347,10 +427,16 @@ def branch_box(db, selected: int | None = None, blank: str = "Choose…") -> QCo
 
 class NewCaseScreen(Page):
     def __init__(self, win):
-        super().__init__(win, "New case")
+        super().__init__(win, "New case", "new_case")
         self.panel = Panel()
         theme.sized(self.panel, lambda w: w.setMaximumWidth(theme.px(820)))
-        self.outer.addWidget(self.panel)
+        two = QHBoxLayout()
+        two.setSpacing(20)
+        two.addWidget(self.panel, 3, Qt.AlignTop)
+        self.sketch = PlotSketch(ground=True)       # the plot this case will be, named as he types
+        theme.sized(self.sketch, lambda w: w.setFixedHeight(theme.px(300)))
+        two.addWidget(self.sketch, 2, Qt.AlignTop)
+        self.outer.addLayout(two)
         self.outer.addStretch(1)
 
     def load(self, **kw):
@@ -362,7 +448,8 @@ class NewCaseScreen(Page):
             elif item.layout():
                 _clear(item.layout())
         with SessionLocal() as db:
-            self.set_crumb(f"Reference no. {next_ref_no(db)}")
+            self.ref = next_ref_no(db)
+            self.set_crumb(f"Reference no. {self.ref}")
             grid = QGridLayout()
             grid.setHorizontalSpacing(16)
             grid.setVerticalSpacing(6)
@@ -407,7 +494,19 @@ class NewCaseScreen(Page):
         row.addStretch(1)
         row.addWidget(button("Create case  →", on_click=self.create))
         body.addLayout(row)
+        self.branch.currentIndexChanged.connect(self._draw)
+        self.new_bank.textChanged.connect(self._draw)
+        self.clients.rows[0][0].textChanged.connect(self._draw)
+        self._draw()
         self.branch.setFocus()
+
+    def _draw(self, *_):
+        bank = self.new_bank.text().strip() or (self.branch.currentText() if self.branch.currentData() else "")
+        self.sketch.set_new(self.ref, self.clients.rows[0][0].text().strip(), bank)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.sketch.setVisible(self.viewport().width() >= theme.px(960))
 
     def create(self):
         with SessionLocal() as db:
@@ -450,7 +549,7 @@ class CaseScreen(Page):
         self.next = QFrame()
         self.next.setObjectName("nextstep")
         nl = QHBoxLayout(self.next)
-        nl.setContentsMargins(18, 12, 14, 12)
+        nl.setContentsMargins(16, 4, 0, 4)
         nl.setSpacing(16)
         texts = QVBoxLayout()
         texts.setSpacing(2)
@@ -461,8 +560,20 @@ class CaseScreen(Page):
         self.next_btn = button("", on_click=self._do_next)
         nl.addWidget(self.next_btn, 0, Qt.AlignVCenter)
         self.next_action = ""
-        self.outer.addWidget(self.next)
-        self.outer.addSpacing(4)
+        self.h1.setWordWrap(True)
+        self.stages = StageLine()
+        self.titles.addSpacing(10)
+        self.titles.addWidget(self.stages)
+        self.titles.addSpacing(8)
+        self.titles.addWidget(self.next)
+        self.titles.addStretch(1)
+        self.sketch = PlotSketch()
+        theme.sized(self.sketch, lambda w: w.setFixedSize(theme.wide(400), theme.px(236)))
+        self.head.setStretch(0, 1)
+        self.head.setStretch(1, 0)
+        self.head.setSpacing(28)
+        self.head.addWidget(self.sketch, 0, Qt.AlignTop)
+        self.band.lay.setContentsMargins(40, 16, 28, 14)
 
         parts = QVBoxLayout()
         parts.setSpacing(0)
@@ -552,6 +663,10 @@ class CaseScreen(Page):
         self.outer.addLayout(end)
         self.outer.addStretch(1)
 
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.sketch.setVisible(self.viewport().width() >= theme.px(800))
+
     def _do_next(self):
         a = self.next_action
         if a == "property":
@@ -604,6 +719,8 @@ class CaseScreen(Page):
             self.clients.set(case.clients)
             data = case.property.data if case.property else {}
             result = fields.compute(data, get_settings(db), case.report_date)
+            self.stages.set_status(case.status)
+            self.sketch.set_property(data, result)
             kinds = {d.kind for d in case.documents}
             view = services.view_for(db, data.get("report_format"))
             found = fields.checks(data, result, kinds, view) if data else []
@@ -729,7 +846,7 @@ class CaseScreen(Page):
 
 class BanksScreen(Page):
     def __init__(self, win):
-        super().__init__(win, "Banks and branches")
+        super().__init__(win, "Banks and branches", "banks")
         two = QHBoxLayout()
         two.setSpacing(20)
         self.list_box = QVBoxLayout()
@@ -793,7 +910,7 @@ class BanksScreen(Page):
 
 class ActivityScreen(Page):
     def __init__(self, win):
-        super().__init__(win, "Activity")
+        super().__init__(win, "Activity", "activity")
         self.set_crumb("Everything done in the app, newest first")
         self.table = register(["When", "What", "Case", "Details"])
         self.outer.addWidget(self.table)
@@ -819,7 +936,7 @@ class SettingsScreen(Page):
                 ("first_ref_no", "First reference number")]
 
     def __init__(self, win):
-        super().__init__(win, "Settings")
+        super().__init__(win, "Settings", "settings")
         self.previews: dict = {}
         size = Panel("Text size")
         size.add(label("Makes the words in the whole program larger or smaller.", "sub", wrap=True))

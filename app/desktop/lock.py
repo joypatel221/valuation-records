@@ -87,9 +87,8 @@ class LockScreen(QWidget):
         first = not vault.exists()
         with SessionLocal() as db:
             self.sheet.practice = "" if first else services.practice_name(db)
-        hour = datetime.now().hour
-        self.greeting.setText("Welcome" if first else "Good morning" if 4 <= hour < 12 else
-                              "Good afternoon" if hour < 17 and hour >= 12 else "Good evening")
+        from .screens import greeting
+        self.greeting.setText("Welcome" if first else greeting(datetime.now().hour))
         self.sub.setText("Let's set up your records. It takes about two minutes." if first
                          else "Enter your password to open your records.")
         for w in (self.entry, self.unlock_btn, self.forgot):

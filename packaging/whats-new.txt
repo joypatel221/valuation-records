@@ -1,3 +1,6 @@
+The dashboard now opens with a plan of your cases. Each plot is a case: point at it to read about it, click it to open it.
+Each case shows a sketch of its property with its four neighbours, and a line showing how far the work has got.
+On the Boundaries page the sketch changes as you type.
 Rounding to the lakh is now exact to the last rupee.
 A new lock screen, with your practice name, the day and the time. You can show the password as you type it.
 Formulas: add your own values, or change how a figure is worked out. It is on the Formats screen, under Formulas.

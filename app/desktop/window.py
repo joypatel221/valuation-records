@@ -15,6 +15,7 @@ from .. import services, vault
 from ..config import IDLE_LOCK_MINUTES, picture
 from ..db import SessionLocal, init_db
 from . import icons, theme
+from .drawings import Slide, moving
 from .widgets import button, label
 
 NAV = [("dashboard", "Dashboard"), ("cases", "Cases"), ("new_case", "New case"), ("banks", "Banks"),
@@ -247,6 +248,8 @@ class MainWindow(QMainWindow):
         screen.load(**kw)
         self.stack.setCurrentWidget(screen)
         self.current = name
+        if hasattr(screen, "play"):
+            screen.play()
         active = {"case": "cases", "property": "cases", "formulas": "formats"}.get(name, name)
         for k, b in self.nav.items():
             b.setChecked(k == active)
@@ -262,6 +265,8 @@ class MainWindow(QMainWindow):
     # ---------------------------------------------------------------- locking
     def unlocked(self, key: bytes):
         self.key = key
+        lock = self.lock_screen
+        leaving = lock.grab() if lock.isVisible() and moving() else None
         self.topbar.show()
         self.restyle()
         self.idle.start()
@@ -269,6 +274,8 @@ class MainWindow(QMainWindow):
         services.maybe_backup(key)
         self.current = ""
         self.go("dashboard")
+        if leaving is not None:
+            Slide(self.centralWidget(), leaving)
         self.updater.start()
         self.updater.welcome_back()
         if self.pending_update is not None:

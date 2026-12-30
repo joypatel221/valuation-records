@@ -28,7 +28,7 @@ to the final signed report. Offline, encrypted, and built for one valuer's own l
 - **Who it is for:** a registered property valuer in Gujarat, India, working for banks and on income-tax cases.
 - **What it replaced:** a set of Excel macros and Word mail merges that had to be repaired by hand.
 - **What it needs:** Windows 10 or 11. Microsoft Word is needed only to make the final PDF.
-- **What it doesn't need:** a server, an account or an internet connection.
+- **What it doesn't need:** a server or an account. Only the small Google map needs the internet.
 
 ## Features
 
@@ -38,6 +38,7 @@ to the final signed report. Offline, encrypted, and built for one valuer's own l
 - The dashboard draws the cases as plots on a plan: filled in to do, hatched when the fee is still to come. Click a plot to open its case.
 - Each case has a sketch of its property and its four neighbours, drawn from the form as it is typed.
 - The property form is in pages, saves as you move on, and marks what is missing without blocking.
+- A small Google map shows the place from a link, coordinates or a name, so a wrong pin is seen at once.
 - Switches for yes/no, buttons for short choices, a calendar for dates, and searchable lists.
 
 ### Valuation
@@ -117,6 +118,7 @@ Total value    =  ROUND({composite_value} + {furniture} + IFBLANK({calc_parking_
 | Laptop dies, files deleted | A checked daily backup, also to a pen drive, disk or synced folder. 14 days and one per month are kept. |
 | Power cut during a save | SQLite write-ahead logging with full sync. Backups and restores happen in one step or not at all. |
 | Program left open | Locks after 30 minutes, on Ctrl+L and on restart. |
+| Internet use | Only the map: opening the Property & location page sends that property's location to Google. Nothing else leaves the laptop. |
 | Harmful files | Files are checked by content, not name, up to 100 MB each. |
 
 ### Known limits
@@ -133,6 +135,7 @@ Total value    =  ROUND({composite_value} + {furniture} + IFBLANK({calc_parking_
 | Encryption and signed updates | `cryptography` |
 | Reports | `python-docx`, `lxml`, Microsoft Word for the PDF |
 | Viewing PDFs | `pypdfium2` |
+| Google map | The web view that comes with Windows (WebView2), through Qt WebView |
 | Installer | PyInstaller, Inno Setup |
 
 ## Getting started
@@ -167,6 +170,7 @@ pytest
 | [`app/fields.py`](app/fields.py) | The form, defined as data, the valuation and the checks |
 | [`app/formulas.py`](app/formulas.py) | The valuer's own formulas |
 | [`app/services.py`](app/services.py) | Every action: cases, documents, formats, backups, reports |
+| [`app/maps.py`](app/maps.py) | Finding a place from a Google link, coordinates or a name |
 | [`app/reports.py`](app/reports.py) | Filling Word templates, letterheads, stamps, photos and the PDF |
 | [`app/vault.py`](app/vault.py), [`app/backup.py`](app/backup.py), [`app/restore.py`](app/restore.py) | Encryption, backups and restoring |
 | [`app/desktop/`](app/desktop) | The windows |

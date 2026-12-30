@@ -6,6 +6,7 @@ python-multipart==0.0.34
 itsdangerous==2.2.0
 cryptography==51.0.1
 PySide6-Essentials==6.12.1
+PySide6-Addons==6.12.1  # only its web view, for the small Google map
 python-docx==1.2.0
 lxml==6.2.1
 pywin32==312; sys_platform == "win32"

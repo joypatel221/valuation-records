@@ -235,7 +235,7 @@ SECTIONS: list[tuple[str, str, list[F]]] = [
         F("district", "District"),
         F("sub_district", "Sub-district (S.D.)", help="e.g. Ahmedabad- 3 (Memnagar)"),
         F("maps_url", "Google location", wide=True,
-          help="Paste a Google Maps link or 'lat, long'; the coordinates are filled in from it"),
+          help="Paste a Google Maps link or 'lat, long'; the coordinates are filled in and the map shows the place"),
         F("latitude", "Latitude", kind="number"),
         F("longitude", "Longitude", kind="number"),
     ]),
@@ -744,8 +744,8 @@ def ordinal(n: int) -> str:
     return f"{n}{suffix}"
 
 
-_COORD_PATTERNS = [r"@(-?\d+\.\d+),(-?\d+\.\d+)", r"!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)",
-                   r"[?&](?:q|query|ll|destination)=(-?\d+\.\d+),\s*(-?\d+\.\d+)",
+_COORD_PATTERNS = [r"!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)",        # the pin; @ is only the middle of the screen
+                   r"@(-?\d+\.\d+),(-?\d+\.\d+)", r"[?&](?:q|query|ll|destination)=(-?\d+\.\d+),\s*(-?\d+\.\d+)",
                    r"(?:^|\s)(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})\s*$"]
 
 

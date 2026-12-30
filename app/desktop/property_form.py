@@ -15,11 +15,12 @@ from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QHeaderView, QLineEdit, QListWidget, QListWidgetItem,
                                QMessageBox, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from .. import fields, services
+from .. import fields, maps, services
 from ..db import Case, Property, SessionLocal, get_settings
 from . import theme
 from .documents_panel import DocumentsPanel
 from .drawings import Band, PlotSketch
+from .map_panel import MapPanel
 from .widgets import Field, Grid, Ledger, Panel, RowTable, button, hrule, label
 
 
@@ -178,7 +179,7 @@ class PropertyScreen(QWidget):
         self.nav.clear()
         self.view = view
         self._signature = (view.name, json.dumps(view.layout, sort_keys=True, default=str), tuple(view.format_names))
-        self.sheds = self.shedx = self.tech = self.maps_btn = self.links = self.sketch = None
+        self.sheds = self.shedx = self.tech = self.maps_btn = self.links = self.sketch = self.map = None
         self.shed_value = None
         self.fields: dict[str, Field] = {}
         self.sections: dict[str, QWidget] = {}
@@ -259,6 +260,9 @@ class PropertyScreen(QWidget):
             if key == "f170_ip":
                 lay.addWidget(self._tech_grid())
             if key == "location":
+                self.map = MapPanel()                       # drawn again when the location changes
+                self.map.found.connect(self._place_found)
+                lay.addWidget(self.map)
                 links = self.links = QHBoxLayout()
                 self.maps_btn = button("Open in Google Maps ↗", "link", self._open_maps)
                 links.addWidget(self.maps_btn)
@@ -347,6 +351,8 @@ class PropertyScreen(QWidget):
         if case_id is not None:
             self.case_id = case_id
         self._loading = True
+        self.location_typed = False
+        self._coords = None
         with SessionLocal() as db:
             case = db.get(Case, self.case_id)
             if case is None:
@@ -428,6 +434,8 @@ class PropertyScreen(QWidget):
                 self.fields["report_type"].set_value(want)
         elif name == "report_type":
             self.method_chosen = True
+        if name in ("maps_url", "latitude", "longitude"):
+            self.location_typed = name == "maps_url"
         if name == "maps_url" and {"latitude", "longitude"} <= set(self.fields):
             coords = fields.coords_from_maps(self.fields["maps_url"].value())
             if coords:
@@ -511,6 +519,7 @@ class PropertyScreen(QWidget):
             self.save(quiet=True)
         self.page_key = key
         self._show_page()
+        self._show_map()
         if key == "boundaries" and self.sketch is not None:
             self.sketch.play()
         self.scroll.verticalScrollBar().setValue(0)
@@ -643,6 +652,7 @@ class PropertyScreen(QWidget):
         if self.maps_btn:
             self.maps_btn.setVisible(bool(result.get("coords")))
         self._coords = result.get("coords")
+        self._show_map()
         self._show_values(result)
         self.checks.show_checks(fields.checks(data, result, kinds, self.view), result.get("notes", []))
         self._mark_pages(data, result)
@@ -740,6 +750,24 @@ class PropertyScreen(QWidget):
         """A document the form asks for: chosen here, without leaving the form."""
         self.docs.load(self.case_id)
         self.docs.add(kind)
+
+    def _show_map(self):
+        """The map under Google location, only while its page is open: nothing is sent to Google otherwise."""
+        if self.map is None or self.page_key != "location":
+            return
+        text = self.fields["maps_url"].value() if "maps_url" in self.fields else ""
+        coords = self._coords
+        if self.location_typed and maps.is_short(text):
+            coords = None                       # a new short link: the coordinates are still the old place's
+        self.map.ask(text, coords)
+
+    def _place_found(self, text: str, lat: float, lng: float):
+        """A short link was followed. Fill the coordinates in if he has just typed it, not on merely opening a case."""
+        if self.location_typed and {"maps_url", "latitude", "longitude"} <= set(self.fields) \
+                and self.fields["maps_url"].value().strip() == text:
+            self.location_typed = False
+            self.fields["latitude"].set_value(lat)
+            self.fields["longitude"].set_value(lng)
 
     def _open_maps(self):
         if self._coords:

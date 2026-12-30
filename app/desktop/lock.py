@@ -80,7 +80,7 @@ class LockScreen(QWidget):
         col.addWidget(self.forgot, 0, Qt.AlignLeft)
         col.addStretch(4)
         col.addWidget(hrule())
-        col.addWidget(label(f"Valuation Records {VERSION}  ·  Everything stays on this laptop.", "sub", wrap=True))
+        col.addWidget(label(f"Valuation Records {VERSION}  ·  Your records stay on this laptop.", "sub", wrap=True))
         whole.addWidget(side)
 
     def load(self):
@@ -223,7 +223,7 @@ class _Practice(QWizardPage):
     def __init__(self):
         super().__init__()
         self.setTitle("Your practice")
-        self.setSubTitle("Everything stays on this laptop. Nothing is sent anywhere.")
+        self.setSubTitle("Your records stay on this laptop. Only a property's location is sent, to Google, to show its map.")
         form = QFormLayout(self)
         self.practice = QLineEdit()
         self.practice.setPlaceholderText("As it should appear on your reports")
